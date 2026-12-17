@@ -41,6 +41,13 @@ if (("${CMAKE_TEST_TARGET}" STREQUAL "full") OR ("${CMAKE_TEST_TARGET}" STREQUAL
     target_link_libraries(test_http_server ${TEST_DEPS})
     add_test(NAME TestHttpServer COMMAND test_http_server)
 
+    set(TEST_HDD_STREAMS_SOURCES test_hdd_streams.cpp)
+    add_executable(test_hdd_streams ${TEST_HDD_STREAMS_SOURCES})
+    target_link_libraries(test_hdd_streams ${TEST_DEPS})
+    # Once with the --hdd_streams default, once with an explicit value.
+    add_test(NAME TestHddStreams COMMAND test_hdd_streams)
+    add_test(NAME TestHddStreams-Option COMMAND test_hdd_streams --hdd_streams 32)
+
     if (("${CMAKE_TEST_TARGET}" STREQUAL "full") OR ("${CMAKE_TEST_TARGET}" STREQUAL "epoll_mode"))
         add_test(NAME TestIOMgr-Epoll COMMAND test_iomgr)
         add_test(NAME TestTimer-Epoll COMMAND test_timer)
