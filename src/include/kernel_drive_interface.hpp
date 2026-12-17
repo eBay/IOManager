@@ -32,6 +32,11 @@ public:
     virtual ssize_t sync_readv(IODevice* iodev, const iovec* iov, int iovcnt, uint32_t size, uint64_t offset) override;
     virtual void write_zero(IODevice* iodev, uint64_t size, uint64_t offset, uint8_t* cookie) override;
 
+    // HDD model from $PRODUCTION_ID_data1..3; empty if $PRODUCTION_ID_data1 is not set.
+    static std::string hdd_vendor_model();
+    // Streams for an HDD of this model: the known-model table, else --hdd_streams.
+    static uint32_t hdd_num_streams(const std::string& model);
+
 protected:
     virtual void init_write_zero_buf(const std::string& devname, const drive_type dev_type);
     virtual size_t get_dev_size(IODevice* iodev) override;

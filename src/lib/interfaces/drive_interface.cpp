@@ -174,13 +174,16 @@ static std::string get_raid_hdd_vendor_model_megcli() {
 }
 #endif
 
-static std::string get_raid_hdd_vendor_model() {
+std::string KernelDriveInterface::hdd_vendor_model() {
 #ifdef MEGACLI_OPTION_ENABLED
     return get_raid_hdd_vendor_model_megcli();
 #else
     static constexpr int MAX_NUM_HDD_DEVS = 3;
     char* mdl = std::getenv("PRODUCTION_ID_data1");
-    LOGMSG_ASSERT(mdl, "vendor model is empty - check $PRODUCTION_ID_data1");
+    if (mdl == nullptr) {
+        LOGWARN("$PRODUCTION_ID_data1 is not set, treating hdd model as unknown");
+        return {};
+    }
 
     for (int idx = 2; idx <= MAX_NUM_HDD_DEVS; idx++) {
         char* next_mdl = std::getenv(std::string("PRODUCTION_ID_data" + std::to_string(idx)).c_str());
@@ -300,27 +303,26 @@ drive_attributes KernelDriveInterface::get_attributes(const std::string& devname
 
     if ((drive_type == drive_type::block_hdd) || (drive_type == drive_type::file_on_hdd)) {
         // Try to find the underlying device type and see if any vendor data matches with our preconfigured settings
-        static std::string model = get_raid_hdd_vendor_model();
-        static std::unordered_map< std::string, uint32_t > s_num_streams_for_model = {
-            {"HGST HUS726T6TAL", 128u}, // Western Digital
-            {"ST6000NM021A-2R7", 128u}, // Seagate
-        };
-
-        if (SISL_OPTIONS.count("hdd_streams") > 0) {
-            attr.num_streams = SISL_OPTIONS["hdd_streams"].as< uint32_t >();
-            LOGINFO("Device={} uses overriden attribute for hdd streams={}", devname, attr.num_streams);
-        } else if (!model.empty()) {
-            const auto it = s_num_streams_for_model.find(model);
-            if (it != s_num_streams_for_model.end()) {
-                attr.num_streams = it->second;
-                LOGINFO("Detected hdd product id as {}, setting num_streams as {}", model, it->second);
-            } else {
-                LOGINFO("Detected hdd product id as {}, but num_streams not configured for that, assuming default",
-                        model);
-            }
-        }
+        static const std::string model = hdd_vendor_model();
+        attr.num_streams = hdd_num_streams(model);
     }
     return attr;
+}
+
+uint32_t KernelDriveInterface::hdd_num_streams(const std::string& model) {
+    static const std::unordered_map< std::string, uint32_t > s_num_streams_for_model = {
+        {"HGST HUS726T6TAL", 128u}, // Western Digital
+        {"ST6000NM021A-2R7", 128u}, // Seagate
+    };
+
+    if (const auto it = s_num_streams_for_model.find(model); it != s_num_streams_for_model.end()) {
+        LOGINFO("Detected hdd product id as {}, setting num_streams as {}", model, it->second);
+        return it->second;
+    }
+    const auto fallback = SISL_OPTIONS["hdd_streams"].as< uint32_t >();
+    LOGINFO("Detected hdd product id as '{}', but num_streams not configured for that, using hdd_streams={}", model,
+            fallback);
+    return fallback;
 }
 
 void KernelDriveInterface::init_write_zero_buf(const std::string& devname, const drive_type dev_type) {
